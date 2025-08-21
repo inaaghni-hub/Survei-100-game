@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Survey 100 Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #1e3a8a, #7c3aed, #4f46e5);
+            min-height: 100vh;
+        }
+        .team1-active {
+            border: 4px solid #ef4444;
+            box-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+            transform: scale(1.02);
+        }
+        .team2-active {
+            border: 4px solid #3b82f6;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.5);
+            transform: scale(1.02);
+        }
+        .answer-revealed {
+            background: linear-gradient(to right, #ecfdf5, #dbeafe);
+            border-color: #22c55e;
+            transform: scale(1.02);
+        }
+        .wrong-dot {
+            background-color: #ef4444;
+        }
+        .empty-dot {
+            background-color: #d1d5db;
+        }
+        .desktop-layout {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+        .team-panel-large {
+            position: sticky;
+            top: 2rem;
+        }
+        .main-game-area {
+            max-width: none;
+        }
+        .answer-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+        @media (max-width: 1200px) {
+            .desktop-layout {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .answer-row {
+                grid-template-columns: 1fr;
+            }
+        }
+        .scoreboard {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="gradient-bg">
+    <div id="app">
+        <!-- Header -->
+        <div class="text-center py-8 mb-8">
+            <h1 class="text-6xl font-bold text-white mb-4 tracking-wide">SURVEY 100</h1>
+            <p class="text-2xl text-blue-200">Round <span id="currentRoundDisplay">1</span> dari <span id="totalRounds">3</span></p>
+            
+            <!-- Current Turn Indicator -->
+            <div class="mt-6">
+                <div id="turnIndicator" class="inline-flex items-center space-x-3 px-8 py-4 rounded-full text-white font-bold text-xl bg-gradient-to-r from-red-500 to-red-600 shadow-lg">
+                    <span class="text-2xl">⚡</span>
+                    <span id="turnText">Giliran Tim Merah</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Desktop Layout -->
+        <div class="desktop-layout max-w-7xl mx-auto px-6">
+            <!-- Left Team Panel -->
+            <div class="team-panel-large">
+                <div id="team1Panel" class="scoreboard border-4 border-transparent transition-all duration-300">
+                    <div class="text-center">
+                        <div class="w-20 h-20 bg-red-500 rounded-full mx-auto mb-4 flex items-center justify-center">
+                            <span class="text-3xl">🔴</span>
+                        </div>
+                        <h2 class="text-3xl font-bold text-red-600 mb-4">Tim Merah</h2>
+                        <div class="bg-red-50 rounded-xl p-4 mb-4">
+                            <div id="team1Score" class="text-5xl font-bold text-gray-800 mb-2">0</div>
+                            <div class="text-lg text-gray-600 mb-2">Total Poin</div>
+                            <div class="text-xl font-semibold text-blue-600">+<span id="team1RoundScore">0</span> (round ini)</div>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-sm text-gray-600 mb-2">Tebakan Salah</p>
+                            <div id="team1Dots" class="flex justify-center space-x-2">
+                                <div class="w-4 h-4 rounded-full empty-dot"></div>
+                                <div class="w-4 h-4 rounded-full empty-dot"></div>
+                                <div class="w-4 h-4 rounded-full empty-dot"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Game Area -->
+            <div class="main-game-area">
+                <!-- Question Board -->
+                <div class="bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8 mb-8">
+                    <div class="text-center mb-8">
+                        <div class="inline-flex items-center justify-center space-x-3 mb-6 bg-blue-50 rounded-full px-6 py-3">
+                            <span class="text-2xl">👥</span>
+                            <span class="text-blue-600 font-bold text-lg">Survey dari 100 orang</span>
+                        </div>
+                        <h2 id="questionText" class="text-3xl font-bold text-gray-800 leading-relaxed max-w-4xl mx-auto">
+                            Sebutkan hal yang biasa dilakukan orang saat menunggu di antrian!
+                        </h2>
+                    </div>
+
+                    <!-- Input Area -->
+                    <div id="inputArea" class="space-y-6">
+                        <div class="flex space-x-4 max-w-3xl mx-auto">
+                            <input
+                                type="text"
+                                id="guessInput"
+                                placeholder="Tim Merah - Ketik tebakan Anda..."
+                                class="flex-1 px-6 py-4 border-4 border-red-300 rounded-2xl focus:border-red-500 focus:outline-none text-xl"
+                            />
+                            <button
+                                id="guessButton"
+                                onclick="handleGuess()"
+                                class="px-10 py-4 rounded-2xl font-bold text-xl transition-all duration-300 bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700 shadow-lg hover:shadow-xl"
+                            >
+                                Tebak!
+                            </button>
+                        </div>
+                        
+                        <div class="flex justify-center">
+                            <button
+                                onclick="switchTurn()"
+                                class="bg-gradient-to-r from-gray-500 to-gray-600 text-white px-8 py-3 rounded-xl font-semibold hover:from-gray-600 hover:to-gray-700 transition-all duration-300 shadow-lg hover:shadow-xl"
+                            >
+                                🔄 <span id="switchTurnText">Ganti Giliran ke Tim Biru</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Steal Area -->
+                    <div id="stealArea" class="text-center" style="display: none;">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-6">Round Berakhir! Siapa yang akan mencuri poin?</h3>
+                        <div class="flex justify-center space-x-6">
+                            <button
+                                onclick="stealRound(1)"
+                                class="bg-gradient-to-r from-red-500 to-red-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:from-red-600 hover:to-red-700 transition-all duration-300 shadow-lg"
+                            >
+                                Tim Merah Mencuri
+                            </button>
+                            <button
+                                onclick="stealRound(2)"
+                                class="bg-gradient-to-r from-blue-500 to-blue-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-300 shadow-lg"
+                            >
+                                Tim Biru Mencuri
+                            </button>
+                        </div>
+                        <p class="text-lg text-gray-600 mt-4">
+                            Tim yang mencuri mendapat total poin: <span id="stealPoints" class="font-bold text-2xl text-green-600">0</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Answer Board -->
+                <div class="bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-8 text-center">Papan Jawaban</h3>
+                    
+                    <div id="answersGrid" class="answer-row gap-4">
+                        <!-- Answers will be populated by JavaScript -->
+                    </div>
+
+                    <!-- Control Buttons -->
+                    <div class="flex justify-center space-x-6 mt-10">
+                        <button
+                            onclick="revealAllAnswers()"
+                            class="bg-gradient-to-r from-orange-500 to-red-500 text-white px-8 py-4 rounded-xl font-bold text-lg hover:from-orange-600 hover:to-red-600 transition-all duration-300 shadow-lg hover:shadow-xl"
+                        >
+                            🔓 Buka Semua Jawaban
+                        </button>
+                        
+                        <button
+                            id="nextRoundBtn"
+                            onclick="nextRound()"
+                            class="bg-gradient-to-r from-green-500 to-blue-500 text-white px-8 py-4 rounded-xl font-bold text-lg hover:from-green-600 hover:to-blue-600 transition-all duration-300 shadow-lg hover:shadow-xl"
+                            style="display: none;"
+                        >
+                            ➡️ Round Selanjutnya
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Team Panel -->
+            <div class="team-panel-large">
+                <div id="team2Panel" class="scoreboard border-4 border-transparent transition-all duration-300">
+                    <div class="text-center">
+                        <div class="w-20 h-20 bg-blue-500 rounded-full mx-auto mb-4 flex items-center justify-center">
+                            <span class="text-3xl">🔵</span>
+                        </div>
+                        <h2 class="text-3xl font-bold text-blue-600 mb-4">Tim Biru</h2>
+                        <div class="bg-blue-50 rounded-xl p-4 mb-4">
+                            <div id="team2Score" class="text-5xl font-bold text-gray-800 mb-2">0</div>
+                            <div class="text-lg text-gray-600 mb-2">Total Poin</div>
+                            <div class="text-xl font-semibold text-blue-600">+<span id="team2RoundScore">0</span> (round ini)</div>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-3">
+                            <p class="text-sm text-gray-600 mb-2">Tebakan Salah</p>
+                            <div id="team2Dots" class="flex justify-center space-x-2">
+                                <div class="w-4 h-4 rounded-full empty-dot"></div>
+                                <div class="w-4 h-4 rounded-full empty-dot"></div>
+                                <div class="w-4 h-4 rounded-full empty-dot"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Winner Screen (hidden by default) -->
+        <div id="winnerScreen" class="fixed inset-0 bg-gradient-to-br from-yellow-400 via-orange-500 to-red-500 flex items-center justify-center p-4" style="display: none;">
+            <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-3xl w-full text-center">
+                <div class="text-6xl mb-6">👑</div>
+                <h1 id="winnerText" class="text-4xl font-bold text-gray-800 mb-4">🎉 TIM MENANG! 🎉</h1>
+                
+                <div class="grid grid-cols-2 gap-6 mb-8">
+                    <div id="finalTeam1" class="p-6 rounded-xl bg-gray-100">
+                        <h3 class="text-xl font-bold text-red-600 mb-2">Tim Merah</h3>
+                        <p id="finalScore1" class="text-3xl font-bold text-gray-800">0</p>
+                        <p class="text-sm text-gray-600">poin</p>
+                    </div>
+                    <div id="finalTeam2" class="p-6 rounded-xl bg-gray-100">
+                        <h3 class="text-xl font-bold text-blue-600 mb-2">Tim Biru</h3>
+                        <p id="finalScore2" class="text-3xl font-bold text-gray-800">0</p>
+                        <p class="text-sm text-gray-600">poin</p>
+                    </div>
+                </div>
+                
+                <button
+                    onclick="resetGame()"
+                    class="bg-gradient-to-r from-green-500 to-blue-500 text-white px-8 py-4 rounded-xl font-bold text-lg hover:from-green-600 hover:to-blue-600 transition-all duration-300 shadow-lg hover:shadow-xl"
+                >
+                    Main Lagi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let currentRound = 0;
+        let currentTurn = 1;
+        let teamScores = { team1: 0, team2: 0 };
+        let roundScores = { team1: 0, team2: 0 };
+        let wrongGuesses = { team1: 0, team2: 0 };
+        let revealedAnswers = [];
+
+        // Survey data
+        const surveyData = [
+            {
+                question: "Sebutkan hal yang biasa dilakukan orang saat menunggu di antrian!",
+                answers: [
+                    { answer: "Main HP/Handphone", points: 45 },
+                    { answer: "Ngobrol dengan orang lain", points: 23 },
+                    { answer: "Melihat-lihat sekitar", points: 15 },
+                    { answer: "Membaca buku/majalah", points: 8 },
+                    { answer: "Mendengarkan musik", points: 5 },
+                    { answer: "Tidur/Istirahat", points: 4 }
+                ]
+            },
+            {
+                question: "Sebutkan makanan yang sering dibawa saat piknik!",
+                answers: [
+                    { answer: "Nasi kotak/Bento", points: 32 },
+                    { answer: "Sandwich/Roti", points: 24 },
+                    { answer: "Snack/Keripik", points: 18 },
+                    { answer: "Buah-buahan", points: 12 },
+                    { answer: "Mie instan", points: 8 },
+                    { answer: "Kue/Biskuit", points: 6 }
+                ]
+            },
+            {
+                question: "Sebutkan alasan orang terlambat datang ke kantor!",
+                answers: [
+                    { answer: "Macet/Traffic jam", points: 38 },
+                    { answer: "Kesiangan/Bangun telat", points: 28 },
+                    { answer: "Transportasi bermasalah", points: 16 },
+                    { answer: "Hujan deras", points: 10 },
+                    { answer: "Lupa sesuatu di rumah", points: 5 },
+                    { answer: "Sakit/Tidak enak badan", points: 3 }
+                ]
+            }
+        ];
+
+        // Initialize game
+        function initGame() {
+            updateDisplay();
+            renderAnswers();
+        }
+
+        function updateDisplay() {
+            document.getElementById('currentRoundDisplay').textContent = currentRound + 1;
+            document.getElementById('totalRounds').textContent = surveyData.length;
+            document.getElementById('questionText').textContent = surveyData[currentRound].question;
+            
+            // Update scores
+            document.getElementById('team1Score').textContent = teamScores.team1;
+            document.getElementById('team2Score').textContent = teamScores.team2;
+            document.getElementById('team1RoundScore').textContent = roundScores.team1;
+            document.getElementById('team2RoundScore').textContent = roundScores.team2;
+            
+            // Update turn indicator
+            const turnIndicator = document.getElementById('turnIndicator');
+            const turnText = document.getElementById('turnText');
+            const guessInput = document.getElementById('guessInput');
+            const guessButton = document.getElementById('guessButton');
+            const switchTurnText = document.getElementById('switchTurnText');
+            
+            if (currentTurn === 1) {
+                turnIndicator.className = 'inline-flex items-center space-x-2 px-6 py-3 rounded-full text-white font-bold text-lg bg-gradient-to-r from-red-500 to-red-600';
+                turnText.textContent = 'Giliran Tim Merah';
+                guessInput.className = 'flex-1 px-4 py-3 border-4 border-red-300 rounded-xl focus:border-red-500 focus:outline-none text-lg';
+                guessInput.placeholder = 'Tim Merah - Ketik tebakan Anda...';
+                guessButton.className = 'px-8 py-3 rounded-xl font-bold transition-all duration-300 bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700';
+                switchTurnText.textContent = 'Ganti Giliran ke Tim Biru';
+                document.getElementById('team1Panel').classList.add('team1-active');
+                document.getElementById('team2Panel').classList.remove('team2-active');
+            } else {
+                turnIndicator.className = 'inline-flex items-center space-x-2 px-6 py-3 rounded-full text-white font-bold text-lg bg-gradient-to-r from-blue-500 to-blue-600';
+                turnText.textContent = 'Giliran Tim Biru';
+                guessInput.className = 'flex-1 px-4 py-3 border-4 border-blue-300 rounded-xl focus:border-blue-500 focus:outline-none text-lg';
+                guessInput.placeholder = 'Tim Biru - Ketik tebakan Anda...';
+                guessButton.className = 'px-8 py-3 rounded-xl font-bold transition-all duration-300 bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:from-blue-600 hover:to-blue-700';
+                switchTurnText.textContent = 'Ganti Giliran ke Tim Merah';
+                document.getElementById('team2Panel').classList.add('team2-active');
+                document.getElementById('team1Panel').classList.remove('team1-active');
+            }
+            
+            // Update wrong guesses dots
+            updateWrongDots();
+            
+            // Check if round is over
+            const isRoundOver = wrongGuesses.team1 >= 3 && wrongGuesses.team2 >= 3;
+            document.getElementById('inputArea').style.display = isRoundOver ? 'none' : 'block';
+            document.getElementById('stealArea').style.display = isRoundOver ? 'block' : 'none';
+            if (isRoundOver) {
+                document.getElementById('stealPoints').textContent = roundScores.team1 + roundScores.team2;
+            }
+        }
+
+        function updateWrongDots() {
+            const team1Dots = document.getElementById('team1Dots').children;
+            const team2Dots = document.getElementById('team2Dots').children;
+            
+            for (let i = 0; i < 3; i++) {
+                team1Dots[i].className = i < wrongGuesses.team1 ? 'w-3 h-3 rounded-full wrong-dot' : 'w-3 h-3 rounded-full empty-dot';
+                team2Dots[i].className = i < wrongGuesses.team2 ? 'w-3 h-3 rounded-full wrong-dot' : 'w-3 h-3 rounded-full empty-dot';
+            }
+        }
+
+        function renderAnswers() {
+            const answersGrid = document.getElementById('answersGrid');
+            answersGrid.innerHTML = '';
+            
+            surveyData[currentRound].answers.forEach((item, index) => {
+                const isRevealed = revealedAnswers.includes(item.answer);
+                const answerDiv = document.createElement('div');
+                answerDiv.className = `flex justify-between items-center p-6 rounded-2xl border-2 transition-all duration-500 ${
+                    isRevealed ? 'answer-revealed' : 'bg-gray-100 border-gray-300'
+                }`;
+                
+                answerDiv.innerHTML = `
+                    <div class="flex items-center space-x-6">
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl ${
+                            isRevealed ? 'bg-green-500 text-white' : 'bg-gray-400 text-white'
+                        }">
+                            ${index + 1}
+                        </div>
+                        <span class="text-xl font-semibold ${
+                            isRevealed ? 'text-gray-800' : 'text-gray-400'
+                        }">
+                            ${isRevealed ? item.answer : '???????????????'}
+                        </span>
+                    </div>
+                    
+                    <div class="text-right ${
+                        isRevealed ? 'text-blue-600' : 'text-gray-400'
+                    }">
+                        <div class="text-4xl font-bold">
+                            ${isRevealed ? item.points : '??'}
+                        </div>
+                        <div class="text-sm">
+                            ${isRevealed ? 'poin' : 'tersembunyi'}
+                        </div>
+                    </div>
+                `;
+                
+                answersGrid.appendChild(answerDiv);
+            });
+            
+            // Show next round button if all answers revealed or round over
+            const allRevealed = revealedAnswers.length === surveyData[currentRound].answers.length;
+            const roundOver = wrongGuesses.team1 >= 3 && wrongGuesses.team2 >= 3;
+            document.getElementById('nextRoundBtn').style.display = allRevealed || roundOver ? 'inline-block' : 'none';
+        }
+
+        function handleGuess() {
+            const guessInput = document.getElementById('guessInput');
+            const guess = guessInput.value.trim().toLowerCase();
+            if (!guess) return;
+            
+            const matchedAnswer = surveyData[currentRound].answers.find(ans => 
+                ans.answer.toLowerCase().includes(guess) || 
+                guess.includes(ans.answer.toLowerCase().split(' ')[0])
+            );
+            
+            if (matchedAnswer && !revealedAnswers.includes(matchedAnswer.answer)) {
+                // Correct answer
+                revealedAnswers.push(matchedAnswer.answer);
+                roundScores[`team${currentTurn}`] += matchedAnswer.points;
+            } else {
+                // Wrong answer
+                wrongGuesses[`team${currentTurn}`]++;
+            }
+            
+            guessInput.value = '';
+            updateDisplay();
+            renderAnswers();
+        }
+
+        function switchTurn() {
+            currentTurn = currentTurn === 1 ? 2 : 1;
+            updateDisplay();
+        }
+
+        function revealAllAnswers() {
+            revealedAnswers = surveyData[currentRound].answers.map(ans => ans.answer);
+            renderAnswers();
+        }
+
+        function stealRound(stealingTeam) {
+            const totalRoundPoints = roundScores.team1 + roundScores.team2;
+            teamScores[`team${stealingTeam}`] += totalRoundPoints;
+            nextRound();
+        }
+
+        function nextRound() {
+            // Add round scores to winning team
+            if (roundScores.team1 > roundScores.team2) {
+                teamScores.team1 += roundScores.team1;
+            } else if (roundScores.team2 > roundScores.team1) {
+                teamScores.team2 += roundScores.team2;
+            }
+            
+            if (currentRound < surveyData.length - 1) {
+                currentRound++;
+                revealedAnswers = [];
+                roundScores = { team1: 0, team2: 0 };
+                wrongGuesses = { team1: 0, team2: 0 };
+                currentTurn = 1;
+                updateDisplay();
+                renderAnswers();
+            } else {
+                showWinner();
+            }
+        }
+
+        function showWinner() {
+            const winner = teamScores.team1 > teamScores.team2 ? 'team1' : 
+                          teamScores.team2 > teamScores.team1 ? 'team2' : 'tie';
+            
+            if (winner === 'tie') {
+                document.getElementById('winnerText').textContent = 'SERI! 🤝';
+            } else {
+                const winnerName = winner === 'team1' ? 'Tim Merah' : 'Tim Biru';
+                document.getElementById('winnerText').textContent = `🎉 ${winnerName} MENANG! 🎉`;
+            }
+            
+            document.getElementById('finalScore1').textContent = teamScores.team1;
+            document.getElementById('finalScore2').textContent = teamScores.team2;
+            
+            // Highlight winner
+            if (winner === 'team1') {
+                document.getElementById('finalTeam1').className = 'p-6 rounded-xl bg-gradient-to-br from-red-100 to-red-200 border-4 border-red-400';
+            } else if (winner === 'team2') {
+                document.getElementById('finalTeam2').className = 'p-6 rounded-xl bg-gradient-to-br from-blue-100 to-blue-200 border-4 border-blue-400';
+            }
+            
+            document.getElementById('winnerScreen').style.display = 'flex';
+        }
+
+        function resetGame() {
+            currentRound = 0;
+            currentTurn = 1;
+            teamScores = { team1: 0, team2: 0 };
+            roundScores = { team1: 0, team2: 0 };
+            wrongGuesses = { team1: 0, team2: 0 };
+            revealedAnswers = [];
+            
+            document.getElementById('winnerScreen').style.display = 'none';
+            document.getElementById('finalTeam1').className = 'p-6 rounded-xl bg-gray-100';
+            document.getElementById('finalTeam2').className = 'p-6 rounded-xl bg-gray-100';
+            
+            updateDisplay();
+            renderAnswers();
+        }
+
+        // Allow Enter key to submit guess
+        document.getElementById('guessInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                handleGuess();
+            }
+        });
+
+        // Initialize game on load
+        initGame();
+    </script>
+</body>
+</html>
